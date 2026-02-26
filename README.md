@@ -19,7 +19,7 @@ The tool matches `Adding notification request` entries from WhatsApp's process i
 ## Install
 
 ```bash
-git clone https://github.com/hendrilmuinarczyki/whatsapp-purr.git
+git clone https://github.com/hendrillara/purr.git
 cd whatsapp-purr
 bash install.sh
 ```

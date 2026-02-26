@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 WhatsApp Purr — Custom notification sounds for WhatsApp Desktop on macOS.
-https://github.com/hendrilmuinarczyki/whatsapp-purr
+https://github.com/hendrillara/purr
 """
 import argparse, subprocess, re, time, sys, os
 
