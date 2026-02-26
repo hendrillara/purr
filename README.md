@@ -20,7 +20,7 @@ The tool matches `Adding notification request` entries from WhatsApp's process i
 
 ```bash
 git clone https://github.com/hendrillara/purr.git
-cd whatsapp-purr
+cd purr
 bash install.sh
 ```
 
@@ -41,41 +41,60 @@ The installer will walk you through:
 
 ## Customization
 
+All settings live in a single config file:
+
+```
+~/.config/whatsapp-purr/config.json
+```
+
+Changes apply live — no restart needed. Just save the file and the new settings take effect within a few seconds.
+
+### Config options
+
+```json
+{
+  "sound": "/System/Library/Sounds/Purr.aiff",
+  "cooldown": 0,
+  "poll": 2,
+  "enabled": true
+}
+```
+
+| Key | Description | Default |
+|-----|-------------|---------|
+| `sound` | Path to the sound file (`afplay` supports `.aiff`, `.mp3`, `.wav`, `.m4a`, etc.) | `Purr.aiff` |
+| `cooldown` | Minimum seconds between sounds. `0` = every message plays a sound. | `0` |
+| `poll` | How often the log is checked, in seconds. Lower = faster but slightly more CPU. | `2` |
+| `enabled` | Set to `false` to pause without unloading the agent. | `true` |
+
 ### Change the sound
 
-Re-run the installer, or edit the LaunchAgent directly:
+Edit `~/.config/whatsapp-purr/config.json` and change the `sound` value:
 
 ```bash
-# See all available macOS sounds
+nano ~/.config/whatsapp-purr/config.json
+```
+
+To see all available macOS system sounds:
+
+```bash
 python3 ~/.local/bin/whatsapp-purr.py --list-sounds
-
-# Edit the LaunchAgent to change the sound
-nano ~/Library/LaunchAgents/com.user.whatsapp-purr.plist
-# Change the --sound argument, then reload:
-launchctl unload ~/Library/LaunchAgents/com.user.whatsapp-purr.plist
-launchctl load ~/Library/LaunchAgents/com.user.whatsapp-purr.plist
 ```
 
-You can use any audio file that `afplay` supports: `.aiff`, `.mp3`, `.wav`, `.m4a`, etc.
+### Cooldown examples
 
-### Cooldown
-
-The `--cooldown` flag sets the minimum seconds between sounds. Set to `0` for no cooldown (every message plays a sound), or higher to batch rapid-fire messages into one alert:
-
-```
---cooldown 0      # every message (default)
---cooldown 0.5    # max 2 sounds per second
---cooldown 5      # one sound per 5 seconds
+```json
+"cooldown": 0        // every message (default)
+"cooldown": 0.5      // max 2 sounds per second
+"cooldown": 5        // one sound per 5 seconds
 ```
 
-### Poll interval
+### Poll interval examples
 
-The `--poll` flag sets how often the log store is checked (in seconds). Lower = faster response but slightly more CPU. Default is `2`:
-
-```
---poll 1    # check every second (faster, slightly more CPU)
---poll 2    # check every 2 seconds (default)
---poll 5    # check every 5 seconds (lighter, more delay)
+```json
+"poll": 1    // check every second (faster, slightly more CPU)
+"poll": 2    // check every 2 seconds (default)
+"poll": 5    // check every 5 seconds (lighter, more delay)
 ```
 
 ### Auto-start on login
@@ -83,7 +102,6 @@ The `--poll` flag sets how often the log store is checked (in seconds). Lower = 
 Controlled by `RunAtLoad` in the LaunchAgent plist. The installer asks you during setup. To change later:
 
 ```bash
-# Disable auto-start: edit the plist and set RunAtLoad to false
 nano ~/Library/LaunchAgents/com.user.whatsapp-purr.plist
 ```
 
@@ -103,11 +121,17 @@ launchctl load ~/Library/LaunchAgents/com.user.whatsapp-purr.plist
 # Check status
 launchctl list | grep whatsapp-purr
 
+# View current config
+python3 ~/.local/bin/whatsapp-purr.py --config
+
+# List available sounds
+python3 ~/.local/bin/whatsapp-purr.py --list-sounds
+
 # View logs
 cat /tmp/whatsapp-purr.log
 
 # Run manually (for testing)
-python3 ~/.local/bin/whatsapp-purr.py --sound /System/Library/Sounds/Glass.aiff
+python3 ~/.local/bin/whatsapp-purr.py
 ```
 
 ## Uninstall

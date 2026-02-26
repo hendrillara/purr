@@ -2,6 +2,7 @@
 set -e
 
 INSTALL_DIR="$HOME/.local/bin"
+CONFIG_DIR="$HOME/.config/whatsapp-purr"
 PLIST_DIR="$HOME/Library/LaunchAgents"
 PLIST_NAME="com.user.whatsapp-purr.plist"
 SCRIPT_NAME="whatsapp-purr.py"
@@ -12,7 +13,6 @@ BOLD="\033[1m"
 DIM="\033[2m"
 CYAN="\033[36m"
 GREEN="\033[32m"
-YELLOW="\033[33m"
 RESET="\033[0m"
 
 echo ""
@@ -101,7 +101,7 @@ if [[ "$autorestart" == "n" || "$autorestart" == "N" ]]; then
     KEEPALIVE=false
 fi
 
-# ── Install ─────────────────────────────────────────────
+# ── Install script ──────────────────────────────────────
 echo ""
 echo -e "${BOLD}Installing...${RESET}"
 
@@ -109,6 +109,18 @@ mkdir -p "$INSTALL_DIR"
 cp "$(dirname "$0")/$SCRIPT_NAME" "$INSTALL_DIR/$SCRIPT_NAME"
 chmod +x "$INSTALL_DIR/$SCRIPT_NAME"
 echo "  Copied $SCRIPT_NAME → $INSTALL_DIR/"
+
+# ── Create config file ─────────────────────────────────
+mkdir -p "$CONFIG_DIR"
+cat > "$CONFIG_DIR/config.json" <<CONFIG
+{
+  "sound": "${SOUND}",
+  "cooldown": ${COOLDOWN},
+  "poll": ${POLL},
+  "enabled": true
+}
+CONFIG
+echo "  Created config → $CONFIG_DIR/config.json"
 
 # ── Unload existing agent ──────────────────────────────
 launchctl unload "$PLIST_DIR/$PLIST_NAME" 2>/dev/null || true
@@ -126,12 +138,6 @@ cat > "$PLIST_DIR/$PLIST_NAME" <<PLIST
     <array>
         <string>/usr/bin/python3</string>
         <string>${INSTALL_DIR}/${SCRIPT_NAME}</string>
-        <string>--sound</string>
-        <string>${SOUND}</string>
-        <string>--cooldown</string>
-        <string>${COOLDOWN}</string>
-        <string>--poll</string>
-        <string>${POLL}</string>
     </array>
     <key>RunAtLoad</key>
     <${AUTOSTART}/>
@@ -156,9 +162,13 @@ echo ""
 echo -e "${DIM}Important: Mute WhatsApp's built-in notification sound to avoid double alerts:${RESET}"
 echo -e "${DIM}  System Settings → Notifications → WhatsApp → turn OFF \"Play sound\"${RESET}"
 echo ""
+echo -e "${DIM}Settings:${RESET}"
+echo "  Config:  nano $CONFIG_DIR/config.json  (changes apply live — no restart needed)"
+echo ""
 echo -e "${DIM}Commands:${RESET}"
 echo "  Stop:    launchctl unload ~/Library/LaunchAgents/$PLIST_NAME"
 echo "  Start:   launchctl load ~/Library/LaunchAgents/$PLIST_NAME"
+echo "  Sounds:  python3 $INSTALL_DIR/$SCRIPT_NAME --list-sounds"
 echo "  Logs:    cat /tmp/whatsapp-purr.log"
 echo "  Remove:  bash $(dirname "$0")/uninstall.sh"
 echo ""

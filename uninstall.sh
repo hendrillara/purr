@@ -11,6 +11,7 @@ echo ""
 launchctl unload "$PLIST" 2>/dev/null && echo "  Stopped LaunchAgent" || echo "  LaunchAgent was not running"
 rm -f "$PLIST" && echo "  Removed $PLIST"
 rm -f "$SCRIPT" && echo "  Removed $SCRIPT"
+rm -rf "$HOME/.config/whatsapp-purr" && echo "  Removed config directory"
 rm -f /tmp/whatsapp-purr.log
 
 echo ""

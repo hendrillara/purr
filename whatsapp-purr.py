@@ -3,11 +3,12 @@
 WhatsApp Purr — Custom notification sounds for WhatsApp Desktop on macOS.
 https://github.com/hendrillara/purr
 """
-import argparse, subprocess, re, time, sys, os
+import argparse, json, subprocess, re, time, sys, os
 
 DEFAULT_SOUND = "/System/Library/Sounds/Purr.aiff"
 DEFAULT_COOLDOWN = 0
 DEFAULT_POLL = 2
+CONFIG_PATH = os.path.expanduser("~/.config/whatsapp-purr/config.json")
 
 PREDICATE = (
     'process == "WhatsApp"'
@@ -15,13 +16,44 @@ PREDICATE = (
     ' AND composedMessage CONTAINS "destinations"'
 )
 
+DEFAULTS = {
+    "sound": DEFAULT_SOUND,
+    "cooldown": DEFAULT_COOLDOWN,
+    "poll": DEFAULT_POLL,
+    "enabled": True,
+}
+
+
+def load_config():
+    """Load config from file, falling back to defaults for missing keys."""
+    config = dict(DEFAULTS)
+    try:
+        with open(CONFIG_PATH, "r") as f:
+            user = json.load(f)
+            config.update(user)
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
+    return config
+
+
+def save_default_config():
+    """Create the config file with defaults if it doesn't exist."""
+    if os.path.exists(CONFIG_PATH):
+        return
+    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
+    with open(CONFIG_PATH, "w") as f:
+        json.dump(DEFAULTS, f, indent=2)
+    print(f"Created config file: {CONFIG_PATH}")
+
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Custom notification sound for WhatsApp Desktop on macOS.")
-    p.add_argument("--sound", default=DEFAULT_SOUND, help=f"Path to .aiff/.mp3/.wav sound file (default: {DEFAULT_SOUND})")
-    p.add_argument("--cooldown", type=float, default=DEFAULT_COOLDOWN, help=f"Min seconds between sounds (default: {DEFAULT_COOLDOWN})")
-    p.add_argument("--poll", type=float, default=DEFAULT_POLL, help=f"Polling interval in seconds (default: {DEFAULT_POLL})")
-    p.add_argument("--list-sounds", action="store_true", help="List available macOS system sounds and exit")
+    p = argparse.ArgumentParser(
+        description="Custom notification sound for WhatsApp Desktop on macOS."
+    )
+    p.add_argument("--list-sounds", action="store_true",
+                   help="List available macOS system sounds and exit")
+    p.add_argument("--config", action="store_true",
+                   help="Print current config and exit")
     return p.parse_args()
 
 
@@ -35,7 +67,16 @@ def list_sounds():
     for s in sounds:
         name = s.replace(".aiff", "")
         print(f"  {name:15s} → /System/Library/Sounds/{s}")
-    print(f"\nUsage: whatsapp-purr --sound /System/Library/Sounds/Glass.aiff")
+    print(f"\nSet in {CONFIG_PATH}:")
+    print(f'  "sound": "/System/Library/Sounds/Glass.aiff"')
+
+
+def show_config():
+    config = load_config()
+    print(f"Config file: {CONFIG_PATH}\n")
+    print(json.dumps(config, indent=2))
+    print(f"\nEdit with: nano {CONFIG_PATH}")
+    print("Changes take effect within a few seconds — no restart needed.")
 
 
 def play(sound_path):
@@ -54,19 +95,31 @@ def main():
         list_sounds()
         sys.exit(0)
 
-    if not os.path.isfile(args.sound):
-        print(f"Error: sound file not found: {args.sound}", file=sys.stderr)
-        sys.exit(1)
+    if args.config:
+        show_config()
+        sys.exit(0)
 
-    print(f"WhatsApp Purr running — sound: {args.sound}, cooldown: {args.cooldown}s, poll: {args.poll}s")
+    save_default_config()
+    config = load_config()
+    print(f"WhatsApp Purr running — sound: {config['sound']}, "
+          f"cooldown: {config['cooldown']}s, poll: {config['poll']}s")
+    print(f"Config: {CONFIG_PATH} (edit anytime, changes apply live)")
 
     seen_ids = set()
     last_play = 0
 
     while True:
+        # Reload config every cycle so edits take effect live
+        config = load_config()
+
+        if not config.get("enabled", True):
+            time.sleep(config.get("poll", DEFAULT_POLL))
+            continue
+
         try:
+            poll = config.get("poll", DEFAULT_POLL)
             result = subprocess.run(
-                ["/usr/bin/log", "show", "--last", f"{int(args.poll) + 1}s",
+                ["/usr/bin/log", "show", "--last", f"{int(poll) + 1}s",
                  "--predicate", PREDICATE, "--style", "compact"],
                 capture_output=True, text=True, timeout=10,
             )
@@ -77,8 +130,11 @@ def main():
             if new_ids:
                 seen_ids.update(new_ids)
                 now = time.time()
-                if now - last_play >= args.cooldown:
-                    play(args.sound)
+                cooldown = config.get("cooldown", DEFAULT_COOLDOWN)
+                if now - last_play >= cooldown:
+                    sound = config.get("sound", DEFAULT_SOUND)
+                    if os.path.isfile(sound):
+                        play(sound)
                     last_play = now
                 # Prevent unbounded memory growth
                 if len(seen_ids) > 1000:
@@ -87,7 +143,7 @@ def main():
             pass
         except Exception as e:
             print(f"Error: {e}", file=sys.stderr)
-        time.sleep(args.poll)
+        time.sleep(config.get("poll", DEFAULT_POLL))
 
 
 if __name__ == "__main__":
